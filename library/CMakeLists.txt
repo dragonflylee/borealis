@@ -258,6 +258,9 @@ elseif(PLATFORM_SWITCH)
             ${BOREALIS_PATH}/lib/extern/switch-libpulsar/src/player
             )
     file(GLOB_RECURSE SWITCH_PLATFORM_SRC "${BOREALIS_PATH}/lib/platforms/switch/*.cpp")
+    if (NOT PLATFORM_SWITCH2)
+        list(REMOVE_ITEM SWITCH_PLATFORM_SRC ${BOREALIS_PATH}/lib/platforms/switch/switch2_vulkan.cpp)
+    endif ()
     list(APPEND BOREALIS_SRC ${SWITCH_PLATFORM_SRC})
     list(APPEND BOREALIS_INCLUDE ${BOREALIS_PATH}/lib/extern/switch-libpulsar/include)
     list(APPEND BRLS_PLATFORM_OPTION $<$<COMPILE_LANGUAGE:CXX>:-Wno-volatile> -DHAVE_LIBNX -DSWITCH -D__SWITCH__ -DSTBI_NO_THREAD_LOCALS)
@@ -265,6 +268,10 @@ elseif(PLATFORM_SWITCH)
 
     if (BOREALIS_USE_DEKO3D)
         list(APPEND BRLS_PLATFORM_LIBS deko3d nx m)
+    elseif (PLATFORM_SWITCH2)
+        list(REMOVE_ITEM BOREALIS_SRC ${BOREALIS_PATH}/lib/platforms/switch/switch_video.cpp)
+        list(APPEND BRLS_PLATFORM_OPTION -DVK_USE_PLATFORM_VI_NN)
+        list(APPEND BRLS_PLATFORM_LIBS vulkan nx m)
     elseif (USE_SDL2)
         find_package(SDL2 REQUIRED)
         list(REMOVE_ITEM BOREALIS_SRC ${BOREALIS_PATH}/lib/platforms/switch/switch_video.cpp)
@@ -297,7 +304,7 @@ list(APPEND BOREALIS_SOURCE
         ${BOREALIS_PATH}/lib/extern/libretro-common/encodings
         ${BOREALIS_PATH}/lib/extern/libretro-common/features
         )
-if (PLATFORM_PSV OR PLATFORM_PS4 OR BOREALIS_USE_DEKO3D)
+if (PLATFORM_PSV OR PLATFORM_PS4 OR BOREALIS_USE_DEKO3D OR PLATFORM_SWITCH2)
         list(REMOVE_ITEM BOREALIS_SOURCE ${BOREALIS_PATH}/lib/extern/glad)
 endif ()
 
@@ -315,6 +322,9 @@ if (PLATFORM_SWITCH AND BOREALIS_USE_DEKO3D)
     file(GLOB_RECURSE NANOVG_PLATFORM_SRC ${BOREALIS_PATH}/lib/extern/nanovg/deko3d/*.cpp)
     list(APPEND BOREALIS_SRC ${NANOVG_PLATFORM_SRC})
 endif ()
+if (BOREALIS_USE_VULKAN)
+    list(APPEND BOREALIS_SRC ${BOREALIS_PATH}/lib/extern/nanovg/vulkan/nanovg_vk.c)
+endif ()
 message(STATUS "BOREALIS_SOURCE: ${BOREALIS_SOURCE}")
 
 foreach (lib ${BOREALIS_SOURCE})
@@ -327,6 +337,8 @@ if (BOREALIS_USE_DEKO3D)
     list(APPEND BRLS_PLATFORM_OPTION -DBOREALIS_USE_DEKO3D)
 elseif (BOREALIS_USE_GXM)
     list(APPEND BRLS_PLATFORM_OPTION -DBOREALIS_USE_GXM)
+elseif (PLATFORM_SWITCH2)
+    list(APPEND BRLS_PLATFORM_OPTION -DBOREALIS_USE_VULKAN)
 else ()
     list(APPEND BOREALIS_SRC
             ${BOREALIS_PATH}/lib/platforms/driver/render.cpp

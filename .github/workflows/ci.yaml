@@ -117,6 +117,28 @@ jobs:
           name: borealis-switch-${{ matrix.ext }}
           path: build/borealis_demo.nro
 
+  switch2:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkita64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install Switch 2 devkit
+        run: |
+          curl -sL https://raw.githubusercontent.com/ouncebrew/ounce-devkit/main/install.sh | bash
+      - name: Build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPLATFORM_SWITCH2=ON
+          cmake --build build --target borealis_demo.nro -j"$(nproc)"
+      - name: Upload dist
+        uses: actions/upload-artifact@v7
+        with:
+          name: borealis-switch2
+          path: build/borealis_demo.nro
+
   android:
     runs-on: ubuntu-latest
     steps:
