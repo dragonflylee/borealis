@@ -822,6 +822,9 @@ void Application::exit()
     exitEvent.fire();
     Logger::info("Exiting...");
 
+    if (auto* video = Application::platform->getVideoContext())
+        video->waitIdle();
+    Logger::info("SHUTDOWN: clearing activities");
     Application::clear();
 
     // Free views deletion pool, including children enqueued by destructors.
@@ -834,12 +837,16 @@ void Application::exit()
 
     Application::deletionPool.clear();
 
+    Logger::info("SHUTDOWN: views cleared; stopping workers");
     Threading::stop();
 
     exitDoneEvent.fire();
 
+    Logger::info("SHUTDOWN: workers stopped; destroying platform");
     delete Application::notificationManager;
     delete Application::platform;
+    Application::platform = nullptr;
+    Logger::info("SHUTDOWN: complete");
 }
 
 void Application::setGlobalQuit(bool enabled)
