@@ -7,14 +7,17 @@
 #include <dxgi1_6.h>
 #endif
 #ifdef __GLFW__
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
 #elif defined(__SDL2__)
 #include <SDL_syswm.h>
+#else
+#error "The D3D11 backend needs a window library (__GLFW__ or __SDL2__)."
 #endif
 #ifdef __WINRT__
 #include <windows.ui.core.h>
-#include <winrt/Windows.Graphics.Display.h>
 #endif
 
 namespace brls
@@ -24,17 +27,23 @@ static const int SwapChainBufferCount    = 2;
 static const DXGI_SAMPLE_DESC sampleDesc = { 1, 0 };
 
 #ifdef __GLFW__
-D3D11Context::D3D11Context(GLFWwindow* window, int width, int height)
+D3D11Render::D3D11Render(void* nativeWindow, int width, int height)
 {
-    this->hWnd = glfwGetWin32Window(window);
+    this->hWnd = glfwGetWin32Window(static_cast<GLFWwindow*>(nativeWindow));
     this->initDX(this->hWnd, nullptr, width, height);
 }
 #elif defined(__SDL2__)
-D3D11Context::D3D11Context(SDL_Window* window, int width, int height)
+D3D11Render::D3D11Render(void* nativeWindow, int width, int height)
 {
+    auto* window = static_cast<SDL_Window*>(nativeWindow);
+
     SDL_SysWMinfo wi;
     SDL_GetVersion(&wi.version);
-    SDL_GetWindowWMInfo(window, &wi);
+    if (!SDL_GetWindowWMInfo(window, &wi))
+    {
+        Logger::error("D3D11: SDL_GetWindowWMInfo failed: {}", SDL_GetError());
+        return;
+    }
 #ifdef __WINRT__
     // winrt 代码需要特别编译
     ABI::Windows::UI::Core::ICoreWindow* coreWindow = nullptr;
@@ -50,12 +59,17 @@ D3D11Context::D3D11Context(SDL_Window* window, int width, int height)
 }
 #endif
 
-D3D11Context::~D3D11Context()
+D3D11Render::~D3D11Render()
 {
+    if (this->nvgContext)
+    {
+        nvgDeleteD3D11(this->nvgContext);
+        this->nvgContext = nullptr;
+    }
     this->unInitDX();
 }
 
-bool D3D11Context::initDX(HWND hWnd, IUnknown* coreWindow, int width, int height)
+bool D3D11Render::initDX(HWND hWnd, IUnknown* coreWindow, int width, int height)
 {
     HRESULT hr = S_OK;
 
@@ -108,6 +122,13 @@ bool D3D11Context::initDX(HWND hWnd, IUnknown* coreWindow, int width, int height
     }
     if (SUCCEEDED(hr))
     {
+        DXGI_ADAPTER_DESC adapterDesc;
+        if (SUCCEEDED(dxgiAdapter->GetDesc(&adapterDesc)))
+        {
+            char adapterName[128] = {};
+            WideCharToMultiByte(CP_UTF8, 0, adapterDesc.Description, -1, adapterName, sizeof(adapterName), nullptr, nullptr);
+            Logger::info("D3D11: Adapter {}", adapterName);
+        }
         hr = dxgiAdapter->GetParent(IID_PPV_ARGS(&dxgiFactory));
     }
 
@@ -174,7 +195,7 @@ bool D3D11Context::initDX(HWND hWnd, IUnknown* coreWindow, int width, int height
 
     if (FAILED(hr))
     {
-        Logger::error("Failed init D3D11 {:#010x}", hr);
+        Logger::error("D3D11: Failed init {:#010x}", hr);
         this->unInitDX();
 
         char errorText[256] = { 0 };
@@ -190,12 +211,20 @@ bool D3D11Context::initDX(HWND hWnd, IUnknown* coreWindow, int width, int height
         return false;
     }
 
-    this->GetDpiForWindow = (UINT(WINAPI*)(HWND))GetProcAddress(GetModuleHandleW(L"USER32.DLL"), "GetDpiForWindow");
+    // Builds the views only; the swap chain is already at the right size.
+    if (!this->onFramebufferSize(width, height, true))
+    {
+        Logger::error("D3D11: failed to create initial render targets");
+        this->unInitDX();
+        return false;
+    }
+
+    this->nvgContext = nvgCreateD3D11(this->device, NVG_ANTIALIAS | NVG_STENCIL_STROKES);
 
     return true;
 }
 
-void D3D11Context::unInitDX()
+void D3D11Render::unInitDX()
 {
     // Detach RTs
     if (this->deviceContext)
@@ -210,31 +239,7 @@ void D3D11Context::unInitDX()
     D3D_API_RELEASE(this->depthStencilView);
 }
 
-double D3D11Context::getScaleFactor()
-{
-#ifdef __WINRT__
-    static auto displayInformation = winrt::Windows::Graphics::Display::DisplayInformation::GetForCurrentView();
-
-    return (unsigned int)displayInformation.LogicalDpi() / 96.0f;
-#else
-    if (this->GetDpiForWindow)
-    {
-        return this->GetDpiForWindow(this->hWnd) / 96.0;
-    }
-
-    HDC hdc = GetDC(nullptr);
-    if (hdc)
-    {
-        int dpi = GetDeviceCaps(hdc, LOGPIXELSX);
-        ReleaseDC(nullptr, hdc);
-        return dpi / 96.0;
-    }
-
-    return 1.0;
-#endif
-}
-
-bool D3D11Context::onFramebufferSize(int width, int height, bool init)
+bool D3D11Render::onFramebufferSize(int width, int height, bool init)
 {
     HRESULT hr = S_OK;
 
@@ -312,19 +317,19 @@ bool D3D11Context::onFramebufferSize(int width, int height, bool init)
     return true;
 }
 
-void D3D11Context::clear(NVGcolor color)
+void D3D11Render::clear(NVGcolor color)
 {
     float clearColor[4] = { color.r, color.g, color.b, color.a };
     this->deviceContext->ClearRenderTargetView(this->renderTargetView, clearColor);
     this->deviceContext->ClearDepthStencilView(this->depthStencilView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 0.0f, 0);
 }
 
-void D3D11Context::beginFrame()
+void D3D11Render::beginFrame()
 {
     this->deviceContext->OMSetRenderTargets(1, &this->renderTargetView, this->depthStencilView);
 }
 
-void D3D11Context::endFrame()
+void D3D11Render::endFrame()
 {
     // https://learn.microsoft.com/zh-cn/windows/win32/api/dxgi/nf-dxgi-idxgiswapchain-present
     DXGI_PRESENT_PARAMETERS presentParameters;
@@ -332,11 +337,16 @@ void D3D11Context::endFrame()
     this->swapChain->Present1(interval, 0, &presentParameters);
 }
 
-void D3D11Context::setSwapInterval(int value)
+void D3D11Render::setSwapInterval(int value)
 {
     if (value < 0 || value > 4)
         return;
     this->interval = value;
+}
+
+void D3D11Render::onFramebufferResized(int drawableWidth, int drawableHeight)
+{
+    this->onFramebufferSize(drawableWidth, drawableHeight);
 }
 
 }
