@@ -822,6 +822,9 @@ void Application::exit()
     exitEvent.fire();
     Logger::info("Exiting...");
 
+    // Let any submitted GPU work finish before views release their resources.
+    if (Application::platform)
+        Application::platform->getVideoContext()->waitIdle();
     Application::clear();
 
     // Free views deletion pool, including children enqueued by destructors.
@@ -840,6 +843,7 @@ void Application::exit()
 
     delete Application::notificationManager;
     delete Application::platform;
+    Application::platform = nullptr;
 }
 
 void Application::setGlobalQuit(bool enabled)

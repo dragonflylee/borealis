@@ -18,6 +18,8 @@
 
 #ifdef BOREALIS_USE_DEKO3D
 #include <borealis/platforms/switch/switch_video.hpp>
+#elif defined(BOREALIS_USE_VULKAN)
+#include <borealis/platforms/switch/switch2_vulkan.hpp>
 #elif defined(USE_EGL)
 #include <borealis/platforms/switch/switch_egl.hpp>
 #elif defined(__SDL2__)
@@ -87,6 +89,8 @@ class SwitchPlatform : public Platform
 
 #ifdef BOREALIS_USE_DEKO3D
     SwitchVideoContext* videoContext;
+#elif defined(BOREALIS_USE_VULKAN)
+    Switch2VulkanContext* videoContext;
 #elif defined(USE_EGL)
     SwitchEGLContext* videoContext;
 #elif defined(__SDL2__)

@@ -122,6 +122,13 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: devkitpro/devkita64
+    strategy:
+      fail-fast: false
+      matrix:
+        driver: [ vulkan, egl ]
+        include:
+          - { driver: vulkan, cmake: "-DBOREALIS_USE_VULKAN=ON", ext: "vulkan" }
+          - { driver: egl, cmake: "-DUSE_EGL=ON", ext: "egl" }
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -131,7 +138,7 @@ jobs:
         run: curl -sL https://raw.githubusercontent.com/ouncebrew/ounce-devkit/main/install.sh | bash
       - name: Build
         run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DPLATFORM_SWITCH2=ON
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DPLATFORM_SWITCH2=ON ${{ matrix.cmake }}
           cmake --build build --target borealis_demo.nro -j$(nproc)
       - name: Upload dist
         uses: actions/upload-artifact@v7
