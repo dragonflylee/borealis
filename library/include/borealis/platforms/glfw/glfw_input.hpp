@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <borealis/core/input.hpp>
 
 #define GLFW_INCLUDE_NONE
@@ -57,6 +58,10 @@ class GLFWInputManager : public InputManager
     static void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
     GLFWwindow* window;
     bool pointerLocked = false;
+    // Keys GLFW cannot query, tracked by keyboardCallback
+    void setExtraKeyState(BrlsKeyboardScancode key, bool pressed);
+    bool getExtraKeyState(BrlsKeyboardScancode key) const;
+    uint64_t extraKeyState = 0;
 };
 
 };

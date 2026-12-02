@@ -24,6 +24,10 @@
 #include <GLFW/glfw3.h>
 #include <unistd.h>
 
+#if defined(__linux__)
+#include <linux/input-event-codes.h>
+#endif
+
 namespace brls
 {
 
@@ -119,13 +123,60 @@ static void glfwTouchCallback(GLFWwindow* window, int touch, int action, double 
 }
 #endif
 
+// Map remote/media scancodes GLFW reports as unknown keys
+static int translateScancode(int key, int scancode)
+{
+    if (key != GLFW_KEY_UNKNOWN)
+        return key;
+
+#if defined(__linux__)
+    // evdev scancode of each key; X11 keycodes have an offset of +8
+#if GLFW_VERSION_MAJOR > 3 || (GLFW_VERSION_MAJOR == 3 && GLFW_VERSION_MINOR >= 4)
+    const int platform = glfwGetPlatform();
+    if (platform != GLFW_PLATFORM_X11 && platform != GLFW_PLATFORM_WAYLAND)
+        return key;
+    if (platform == GLFW_PLATFORM_X11)
+        scancode -= 8;
+#else
+    if (scancode > 0xFF)
+        scancode -= 8;
+#endif
+    switch (scancode)
+    {
+        case KEY_BACK: return BRLS_KBD_KEY_BACK;
+        case KEY_PLAYPAUSE: return BRLS_KBD_KEY_MEDIA_PLAY_PAUSE;
+        case KEY_NEXTSONG: return BRLS_KBD_KEY_MEDIA_NEXT;
+        case KEY_PREVIOUSSONG: return BRLS_KBD_KEY_MEDIA_PREV;
+        case KEY_STOPCD: return BRLS_KBD_KEY_MEDIA_STOP;
+        case KEY_HOMEPAGE: return BRLS_KBD_KEY_MEDIA_HOME;
+        case KEY_REFRESH: return BRLS_KBD_KEY_MEDIA_REFRESH;
+        default: return key;
+    }
+#elif defined(_WIN32)
+    switch (scancode)
+    {
+        case 0x16A: return BRLS_KBD_KEY_BACK;
+        case 0x122: return BRLS_KBD_KEY_MEDIA_PLAY_PAUSE;
+        case 0x119: return BRLS_KBD_KEY_MEDIA_NEXT;
+        case 0x110: return BRLS_KBD_KEY_MEDIA_PREV;
+        case 0x124: return BRLS_KBD_KEY_MEDIA_STOP;
+        case 0x132: return BRLS_KBD_KEY_MEDIA_HOME;
+        case 0x167: return BRLS_KBD_KEY_MEDIA_REFRESH;
+        default: return key;
+    }
+#else
+    return key;
+#endif
+}
+
 void GLFWInputManager::keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
     auto* self = (GLFWInputManager*)Application::getPlatform()->getInputManager();
     KeyState state {};
-    state.key            = (BrlsKeyboardScancode)key;
+    state.key            = (BrlsKeyboardScancode)translateScancode(key, scancode);
     state.mods           = mods;
     state.pressed        = action != GLFW_RELEASE;
+    self->setExtraKeyState(state.key, state.pressed);
     const char* key_name = glfwGetKeyName(key, scancode);
     if (key_name != NULL)
         Logger::debug("Key: {} / Code: {} / Action: {}", key_name, key, action);
@@ -243,7 +294,11 @@ void GLFWInputManager::updateUnifiedControllerState(ControllerState* state)
         state->axes[i] = 0;
 
     if (!glfwGetWindowAttrib(window, GLFW_FOCUSED))
+    {
+        // Drop held extra keys, no release arrives while unfocused
+        extraKeyState = 0;
         return;
+    }
 
     for (int i = 0; i < GAMEPADS_MAX; i++)
     {
@@ -269,14 +324,26 @@ void GLFWInputManager::updateUnifiedControllerState(ControllerState* state)
         state->buttons[BUTTON_B] |= glfwGetKey(this->window, GLFW_KEY_KP_ENTER) != 0;
         state->buttons[BUTTON_B] |= glfwGetKey(this->window, GLFW_KEY_ENTER) != 0;
         state->buttons[BUTTON_A] |= glfwGetKey(this->window, GLFW_KEY_ESCAPE) != 0;
+        state->buttons[BUTTON_A] |= getKeyboardKeyState(BRLS_KBD_KEY_BACK);
         state->buttons[BUTTON_A] |= glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
     } else {
         state->buttons[BUTTON_A] |= glfwGetKey(this->window, GLFW_KEY_KP_ENTER) != 0;
         state->buttons[BUTTON_A] |= glfwGetKey(this->window, GLFW_KEY_ENTER) != 0;
         state->buttons[BUTTON_B] |= glfwGetKey(this->window, GLFW_KEY_ESCAPE) != 0;
+        state->buttons[BUTTON_B] |= getKeyboardKeyState(BRLS_KBD_KEY_BACK);
         state->buttons[BUTTON_B] |= glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
     }
     state->buttons[BUTTON_X] |= (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_MIDDLE) == GLFW_PRESS);
+    state->buttons[BUTTON_X] |= glfwGetKey(this->window, GLFW_KEY_MENU) != 0;
+
+    // Media keys from remotes and media keyboards
+    state->buttons[BUTTON_START] |= getKeyboardKeyState(BRLS_KBD_KEY_MEDIA_PLAY_PAUSE);
+    state->buttons[BUTTON_LB] |= getKeyboardKeyState(BRLS_KBD_KEY_MEDIA_PREV);
+    state->buttons[BUTTON_RB] |= getKeyboardKeyState(BRLS_KBD_KEY_MEDIA_NEXT);
+
+    // PgUp/PgDn are the page keys on remote controls
+    state->buttons[BUTTON_LT] |= glfwGetKey(this->window, GLFW_KEY_PAGE_UP) != 0;
+    state->buttons[BUTTON_RT] |= glfwGetKey(this->window, GLFW_KEY_PAGE_DOWN) != 0;
 
     state->buttons[BUTTON_UP] |= glfwGetKey(this->window, GLFW_KEY_UP) != 0;
     state->buttons[BUTTON_RIGHT] |= glfwGetKey(this->window, GLFW_KEY_RIGHT) != 0;
@@ -318,7 +385,31 @@ void GLFWInputManager::updateControllerState(ControllerState* state, int control
 
 bool GLFWInputManager::getKeyboardKeyState(BrlsKeyboardScancode key)
 {
+    // Extra keys cannot be queried with glfwGetKey
+    if (key >= BRLS_KBD_KEY_BACK && key < BRLS_KBD_KEY_LAST)
+        return getExtraKeyState(key);
+
     return glfwGetKey(this->window, key);
+}
+
+void GLFWInputManager::setExtraKeyState(BrlsKeyboardScancode key, bool pressed)
+{
+    if (key < BRLS_KBD_KEY_BACK || key >= BRLS_KBD_KEY_LAST)
+        return;
+
+    const uint64_t bit = 1ull << (key - BRLS_KBD_KEY_BACK);
+    if (pressed)
+        this->extraKeyState |= bit;
+    else
+        this->extraKeyState &= ~bit;
+}
+
+bool GLFWInputManager::getExtraKeyState(BrlsKeyboardScancode key) const
+{
+    if (key < BRLS_KBD_KEY_BACK || key >= BRLS_KBD_KEY_LAST)
+        return false;
+
+    return (this->extraKeyState >> (key - BRLS_KBD_KEY_BACK)) & 1ull;
 }
 
 void GLFWInputManager::updateTouchStates(std::vector<RawTouchState>* states)
