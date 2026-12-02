@@ -36,7 +36,6 @@ class BatteryWidget : public Box
     Rectangle* level;
     Platform* platform;
 
-
     void updateState();
     inline static bool isBatteryCharging = false;
     inline static float batteryLevel     = 1;

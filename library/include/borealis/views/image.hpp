@@ -133,13 +133,13 @@ class Image : public View
      * Whether to destroy the current texture before updating the image texture
      */
     void setFreeTexture(bool value);
+    bool getFreeTexture();
 
     /**
      * Multiplies the image's pixels by the given color, so a white image is
      * drawn in that color.
      */
     void setTintColor(NVGcolor color);
-    bool getFreeTexture();
 
     int getTexture();
     float getOriginalImageWidth();
