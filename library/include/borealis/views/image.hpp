@@ -135,6 +135,12 @@ class Image : public View
     void setFreeTexture(bool value);
     bool getFreeTexture();
 
+    /**
+     * Multiplies the image's pixels by the given color, so a white image is
+     * drawn in that color.
+     */
+    void setTintColor(NVGcolor color);
+
     int getTexture();
     float getOriginalImageWidth();
     float getOriginalImageHeight();
@@ -149,6 +155,7 @@ class Image : public View
     int texture = 0;
 
     NVGpaint paint;
+    NVGcolor tintColor = nvgRGBA(255, 255, 255, 255);
 
     void invalidateImageBounds();
     int getImageFlags();
