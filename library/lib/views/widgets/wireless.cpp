@@ -62,7 +62,7 @@ WirelessWidget::WirelessWidget()
     ethernet->detach();
 
     platform = Application::getPlatform();
-    applyTheme(platform->getThemeVariant());
+    applyTheme();
 
     addView(_0);
     addView(_1);
@@ -71,7 +71,7 @@ WirelessWidget::WirelessWidget()
     addView(ethernet);
 }
 
-void WirelessWidget::applyTheme(ThemeVariant theme)
+void WirelessWidget::applyTheme()
 {
     // White images tinted with the theme color (black/white by default)
     NVGcolor color = Application::getTheme()["brls/bottom_bar/icon"];

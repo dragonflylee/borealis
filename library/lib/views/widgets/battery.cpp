@@ -64,17 +64,19 @@ void BatteryWidget::updateState()
 void BatteryWidget::draw(NVGcontext* vg, float x, float y, float width, float height, Style style, FrameContext* ctx)
 {
     this->updateState();
-    NVGcolor color = Application::getTheme()["brls/bottom_bar/icon"];
+    // Frame theme, already resolved and honouring themeOverride.
+    NVGcolor color = ctx->theme["brls/bottom_bar/icon"];
     level->setColor(isBatteryCharging ? RGB(140, 251, 79) : a(color));
     level->setWidth(BATTERY_MAX_WIDTH * batteryLevel);
     Box::draw(vg, x, y, width, height, style, ctx);
 
-    // Outline (body and terminal), so it takes the theme color
+    // Outline (body and terminal) in the theme color, scaled from the 44x44 design size.
+    const float s = width / 44.0f;
     nvgBeginPath(vg);
-    nvgRect(vg, x + 7, y + 13, 33, 19);
-    nvgRect(vg, x + 10, y + 16, 27, 14);
+    nvgRect(vg, x + 7 * s, y + 13 * s, 33 * s, 19 * s);
+    nvgRect(vg, x + 10 * s, y + 16 * s, 27 * s, 14 * s);
     nvgPathWinding(vg, NVG_HOLE);
-    nvgRect(vg, x + 40, y + 20, 3, 6);
+    nvgRect(vg, x + 40 * s, y + 20 * s, 3 * s, 6 * s);
     nvgFillColor(vg, a(color));
     nvgFill(vg);
 }

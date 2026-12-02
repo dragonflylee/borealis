@@ -40,7 +40,7 @@ class WirelessWidget : public Box
     Image* ethernet;
     Platform* platform;
 
-    void applyTheme(ThemeVariant theme);
+    void applyTheme();
 
     void updateState();
     inline static bool hasWirelessConnection = false;
