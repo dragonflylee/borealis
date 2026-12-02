@@ -292,6 +292,20 @@ static const SDL_Scancode brlsToSdlKeyboardScancode(BrlsKeyboardScancode scancod
             return SDL_SCANCODE_RGUI;
         case BRLS_KBD_KEY_MENU:
             return SDL_SCANCODE_MENU;
+        case BRLS_KBD_KEY_BACK:
+            return SDL_SCANCODE_AC_BACK;
+        case BRLS_KBD_KEY_MEDIA_PLAY_PAUSE:
+            return SDL_SCANCODE_AUDIOPLAY;
+        case BRLS_KBD_KEY_MEDIA_NEXT:
+            return SDL_SCANCODE_AUDIONEXT;
+        case BRLS_KBD_KEY_MEDIA_PREV:
+            return SDL_SCANCODE_AUDIOPREV;
+        case BRLS_KBD_KEY_MEDIA_STOP:
+            return SDL_SCANCODE_AUDIOSTOP;
+        case BRLS_KBD_KEY_MEDIA_HOME:
+            return SDL_SCANCODE_AC_HOME;
+        case BRLS_KBD_KEY_MEDIA_REFRESH:
+            return SDL_SCANCODE_AC_REFRESH;
         default:
             return SDL_SCANCODE_UNKNOWN;
     }
@@ -501,6 +515,15 @@ void SDLInputManager::updateUnifiedControllerState(ControllerState* state)
 
     // Android tv remote control
     state->buttons[BUTTON_X] |= getKeyboardKeys(SDL_SCANCODE_MENU);
+
+    // Media keys from remotes and media keyboards
+    state->buttons[BUTTON_START] |= getKeyboardKeys(SDL_SCANCODE_AUDIOPLAY);
+    state->buttons[BUTTON_LB] |= getKeyboardKeys(SDL_SCANCODE_AUDIOPREV);
+    state->buttons[BUTTON_RB] |= getKeyboardKeys(SDL_SCANCODE_AUDIONEXT);
+
+    // PgUp/PgDn are the page keys on remote controls
+    state->buttons[BUTTON_LT] |= getKeyboardKeys(SDL_SCANCODE_PAGEUP);
+    state->buttons[BUTTON_RT] |= getKeyboardKeys(SDL_SCANCODE_PAGEDOWN);
 
     state->buttons[BUTTON_UP] |= getKeyboardKeys(SDL_SCANCODE_UP);
     state->buttons[BUTTON_RIGHT] |= getKeyboardKeys(SDL_SCANCODE_RIGHT);
