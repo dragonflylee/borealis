@@ -168,6 +168,15 @@ typedef enum
     BRLS_KBD_KEY_RIGHT_ALT     = 346,
     BRLS_KBD_KEY_RIGHT_SUPER   = 347,
     BRLS_KBD_KEY_MENU          = 348,
+    BRLS_KBD_KEY_BACK          = 349,
+
+    // Media keys, outside the GLFW key range
+    BRLS_KBD_KEY_MEDIA_PLAY_PAUSE = 350,
+    BRLS_KBD_KEY_MEDIA_NEXT       = 351,
+    BRLS_KBD_KEY_MEDIA_PREV       = 352,
+    BRLS_KBD_KEY_MEDIA_STOP       = 353,
+    BRLS_KBD_KEY_MEDIA_HOME       = 354,
+    BRLS_KBD_KEY_MEDIA_REFRESH    = 355,
 
     BRLS_KBD_KEY_LAST
 } BrlsKeyboardScancode;
