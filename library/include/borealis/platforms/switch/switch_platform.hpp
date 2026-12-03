@@ -69,6 +69,7 @@ class SwitchPlatform : public Platform
     float getBacklightBrightness() override;
     bool canSetBacklightBrightness() override;
     std::string getIpAddress() override;
+    std::vector<in_addr> getBroadcastAddress() override;
     std::string getDnsServer() override;
     bool isApplicationMode() override;
     void exitToHomeMode(bool value) override;

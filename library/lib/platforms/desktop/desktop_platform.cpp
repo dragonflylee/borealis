@@ -23,6 +23,7 @@
 #include <borealis/platforms/desktop/steam_deck.hpp>
 #include <memory>
 #include <sstream>
+#include <vector>
 
 #ifdef __SDL2__
 #include <SDL2/SDL_misc.h>
@@ -30,6 +31,7 @@
 
 #ifdef _WIN32
 #include <winsock2.h>
+#include <ws2tcpip.h>
 #include <iphlpapi.h>
 #include <wlanapi.h>
 #include <shellapi.h>
@@ -53,9 +55,14 @@ using winrt::Windows::UI::ViewManagement::UIColorType;
 using winrt::Windows::UI::ViewManagement::UISettings;
 #endif
 
-#if defined(__APPLE__) || defined(__linux__)
+#if defined(ANDROID) || defined(__PSV__) || defined(PS4)
+#include <netinet/in.h>
+#elif defined(IOS) || defined(TVOS)
+#include <netinet/in.h>
+#elif defined(__APPLE__) || defined(__linux__)
 #include <arpa/inet.h>
 #include <ifaddrs.h>
+#include <net/if.h>
 #endif
 
 
@@ -789,6 +796,80 @@ std::string DesktopPlatform::getIpAddress()
     HeapFree(heap, 0, addrs);
 #endif
     return ipaddr;
+}
+
+std::vector<in_addr> DesktopPlatform::getBroadcastAddress()
+{
+    std::vector<in_addr> result;
+#if defined(ANDROID)
+#elif defined(IOS) || defined(TVOS)
+#elif defined(__APPLE__) || defined(__linux__)
+    struct ifaddrs* interfaces = nullptr;
+    if (getifaddrs(&interfaces) != 0)
+        return {};
+    for (auto* addr = interfaces; addr != nullptr; addr = addr->ifa_next)
+    {
+        if (addr->ifa_addr == nullptr || addr->ifa_netmask == nullptr)
+            continue;
+        if (addr->ifa_addr->sa_family != AF_INET)
+            continue;
+        if (!(addr->ifa_flags & IFF_UP) || (addr->ifa_flags & IFF_LOOPBACK))
+            continue;
+
+        auto* sin  = reinterpret_cast<struct sockaddr_in*>(addr->ifa_addr);
+        auto* mask = reinterpret_cast<struct sockaddr_in*>(addr->ifa_netmask);
+        if (sin->sin_addr.s_addr == htonl(INADDR_LOOPBACK))
+            continue;
+
+        struct in_addr bcast;
+        bcast.s_addr = sin->sin_addr.s_addr | ~mask->sin_addr.s_addr;
+        if (bcast.s_addr == htonl(INADDR_BROADCAST) || bcast.s_addr == 0)
+            continue;
+        result.push_back(bcast);
+    }
+    freeifaddrs(interfaces);
+#elif defined(_WIN32)
+    ULONG size = 16 * 1024;
+    std::vector<char> buffer;
+    for (int attempt = 0; attempt < 3; attempt++)
+    {
+        buffer.assign(size, 0);
+        auto* addrs = reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data());
+        ULONG ret   = GetAdaptersAddresses(AF_INET,
+            GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER,
+            nullptr, addrs, &size);
+        if (ret == ERROR_BUFFER_OVERFLOW)
+            continue;
+        if (ret != NO_ERROR)
+        {
+            Logger::warning("GetAdaptersAddresses failed {}", ret);
+            break;
+        }
+
+        for (auto* cur = addrs; cur != nullptr; cur = cur->Next)
+        {
+            if (cur->OperStatus != IfOperStatusUp || cur->IfType == IF_TYPE_SOFTWARE_LOOPBACK)
+                continue;
+            for (auto* ua = cur->FirstUnicastAddress; ua != nullptr; ua = ua->Next)
+            {
+                if (ua->Address.lpSockaddr->sa_family != AF_INET)
+                    continue;
+                unsigned int prefix = ua->OnLinkPrefixLength;
+                if (prefix == 0 || prefix >= 31)
+                    continue;
+                auto* sin = reinterpret_cast<PSOCKADDR_IN>(ua->Address.lpSockaddr);
+
+                struct in_addr bcast;
+                bcast.s_addr = htonl(ntohl(sin->sin_addr.s_addr) | (0xFFFFFFFFu >> prefix));
+                if (bcast.s_addr == htonl(INADDR_BROADCAST) || bcast.s_addr == 0)
+                    continue;
+                result.push_back(bcast);
+            }
+        }
+        break;
+    }
+#endif
+    return result;
 }
 
 std::string DesktopPlatform::getDnsServer()
