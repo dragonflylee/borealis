@@ -20,14 +20,20 @@
 #include <borealis/core/platform.hpp>
 #include <borealis/platforms/desktop/desktop_font.hpp>
 #include <borealis/platforms/desktop/desktop_ime.hpp>
-#if defined(__linux__) and !defined(__SDL2__)
-#include <dbus/dbus.h>
-#elif defined(_WIN32)
+#if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
 #include <windows.h>
 #elif defined(IOS) || defined(TVOS)
+#include <netinet/in.h>
 #elif defined(__APPLE__)
+#include <netinet/in.h>
 #include <IOKit/pwr_mgt/IOPMLib.h>
+#else
+#include <netinet/in.h>
+#if defined(__linux__) and !defined(__SDL2__)
+#include <dbus/dbus.h>
+#endif
 #endif
 
 namespace brls
@@ -61,6 +67,7 @@ class DesktopPlatform : public Platform
     float getBacklightBrightness() override;
     bool canSetBacklightBrightness() override;
     std::string getIpAddress() override;
+    std::vector<in_addr> getBroadcastAddress() override;
     std::string getDnsServer() override;
     std::string exec(const char* cmd);
     bool isApplicationMode() override;

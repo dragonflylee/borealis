@@ -15,6 +15,7 @@
 */
 
 #include <switch.h>
+#include <netinet/in.h>
 
 #include <borealis/core/application.hpp>
 #include <borealis/core/i18n.hpp>
@@ -203,6 +204,19 @@ std::string SwitchPlatform::getIpAddress()
     u32 ip;
     nifmGetCurrentIpAddress(&ip);
     return fmt::format("{}.{}.{}.{}", ip & 0xff, (ip & 0xff00) >> 8, (ip & 0xff0000) >> 16, (ip & 0xff000000) >> 24);
+}
+
+std::vector<in_addr> SwitchPlatform::getBroadcastAddress()
+{
+    u32 ip, mask, gateway, dns1, dns2;
+    if (R_FAILED(nifmGetCurrentIpConfigInfo(&ip, &mask, &gateway, &dns1, &dns2)) || ip == 0 || mask == 0)
+        return {};
+    u32 bcast = ip | ~mask;
+    if (bcast == 0)
+        return {};
+    struct in_addr addr;
+    addr.s_addr = bcast;
+    return { addr };
 }
 
 std::string SwitchPlatform::getDnsServer()

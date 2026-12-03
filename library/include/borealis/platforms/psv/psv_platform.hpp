@@ -47,6 +47,7 @@ class PsvPlatform : public SDLPlatform
     int getWirelessLevel() override;
     bool hasEthernetConnection() override;
     std::string getIpAddress() override;
+    std::vector<in_addr> getBroadcastAddress() override;
     std::string getDnsServer() override;
     void openBrowser(std::string url) override;
     void setBacklightBrightness(float brightness) override;

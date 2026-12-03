@@ -25,6 +25,9 @@
 #include <borealis/core/theme.hpp>
 #include <borealis/core/video.hpp>
 #include <string>
+#include <vector>
+
+struct in_addr;
 
 namespace brls
 {
@@ -103,6 +106,12 @@ class Platform
      * Returns ip address.
      */
     virtual std::string getIpAddress() = 0;
+
+    /**
+     * Returns the IPv4 broadcast addresses of the device.
+     * Returns an empty vector if no broadcast address is available.
+     */
+    virtual std::vector<in_addr> getBroadcastAddress() = 0;
 
     /**
      * Returns dns server address.
