@@ -20,6 +20,7 @@ limitations under the License.
 #include <orbis/Sysmodule.h>
 #include <orbis/UserService.h>
 #include <orbis/SystemService.h>
+#include <arpa/inet.h>
 
 #include <borealis/core/application.hpp>
 #include <borealis/core/logger.hpp>
@@ -244,6 +245,28 @@ std::string Ps4Platform::getIpAddress()
     if (ret < 0)
         return "-";
     return std::string { info.ip_address };
+}
+
+std::vector<in_addr> Ps4Platform::getBroadcastAddress()
+{
+    OrbisNetCtlInfo ipInfo {};
+    if (sceNetCtlGetInfo(ORBIS_NET_CTL_INFO_IP_ADDRESS, &ipInfo) < 0)
+        return {};
+    OrbisNetCtlInfo maskInfo {};
+    if (sceNetCtlGetInfo(ORBIS_NET_CTL_INFO_NETMASK, &maskInfo) < 0)
+        return {};
+
+    struct in_addr ipAddr, maskAddr;
+    if (inet_aton(ipInfo.ip_address, &ipAddr) == 0 || inet_aton(maskInfo.netmask, &maskAddr) == 0)
+        return {};
+    if (ipAddr.s_addr == 0 || ipAddr.s_addr == htonl(INADDR_LOOPBACK))
+        return {};
+
+    struct in_addr bcast;
+    bcast.s_addr = ipAddr.s_addr | ~maskAddr.s_addr;
+    if (bcast.s_addr == htonl(INADDR_BROADCAST) || bcast.s_addr == 0)
+        return {};
+    return { bcast };
 }
 
 std::string Ps4Platform::getDnsServer()

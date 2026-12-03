@@ -137,6 +137,44 @@ namespace brls
         return ipaddr;
     }
 
+    std::vector<in_addr> AndroidPlatform::getBroadcastAddress() {
+        std::vector<in_addr> result;
+        int sock = socket(AF_INET, SOCK_DGRAM, 0);
+        if (sock < 0)
+            return {};
+
+        struct ifconf conf;
+        char data[4096];
+        conf.ifc_len = sizeof(data);
+        conf.ifc_buf = (caddr_t)data;
+        if (ioctl(sock, SIOCGIFCONF, &conf) < 0) {
+            close(sock);
+            return {};
+        }
+
+        auto* ifr = (struct ifreq*)data;
+        while ((char*)ifr < data + conf.ifc_len) {
+            if (ifr->ifr_addr.sa_family == AF_INET && strncmp(ifr->ifr_name, "lo", sizeof(ifr->ifr_name)) != 0) {
+                auto* sin = (struct sockaddr_in*)&ifr->ifr_addr;
+
+                struct ifreq maskReq {};
+                memcpy(maskReq.ifr_name, ifr->ifr_name, sizeof(maskReq.ifr_name));
+                if (ioctl(sock, SIOCGIFNETMASK, &maskReq) == 0) {
+                    auto* mask = (struct sockaddr_in*)&maskReq.ifr_addr;
+                    struct in_addr bcast;
+                    bcast.s_addr = sin->sin_addr.s_addr | ~mask->sin_addr.s_addr;
+                    if (bcast.s_addr != htonl(INADDR_BROADCAST) && bcast.s_addr != 0) {
+                        result.push_back(bcast);
+                    }
+                }
+            }
+            ifr = (struct ifreq*)((char*)ifr + sizeof(*ifr));
+        }
+        close(sock);
+
+        return result;
+    }
+
     std::string AndroidPlatform::getDnsServer() {
         return "-";
     }
