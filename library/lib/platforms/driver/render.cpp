@@ -26,6 +26,9 @@
 #ifdef BOREALIS_USE_METAL
 #include <borealis/platforms/driver/metal.hpp>
 #endif
+#ifdef BOREALIS_USE_VULKAN
+#include <borealis/platforms/driver/vulkan.hpp>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -58,6 +61,9 @@ namespace
 #endif
 #ifdef BOREALIS_USE_METAL
         { RenderAPI::METAL, "Metal" },
+#endif
+#ifdef BOREALIS_USE_VULKAN
+        { RenderAPI::VULKAN, "Vulkan" },
 #endif
 #ifdef BOREALIS_USE_OPENGL
         { RenderAPI::OPENGL, "OpenGL" },
@@ -155,6 +161,11 @@ std::shared_ptr<VideoRender> VideoRender::create(
 #ifdef BOREALIS_USE_METAL
         case RenderAPI::METAL:
             instance = std::make_shared<MetalRender>(nativeWindow, width, height);
+            break;
+#endif
+#ifdef BOREALIS_USE_VULKAN
+        case RenderAPI::VULKAN:
+            instance = std::make_shared<VulkanRender>(nativeWindow, width, height);
             break;
 #endif
         default:
