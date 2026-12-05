@@ -19,6 +19,9 @@
 #ifdef __ANDROID__
 #include <borealis/core/thread.hpp>
 #endif
+#ifdef BOREALIS_USE_VULKAN
+#include <SDL2/SDL_vulkan.h>
+#endif
 #include <borealis/platforms/sdl/sdl_video.hpp>
 
 #include <cmath>
@@ -233,6 +236,13 @@ SDLVideoContext::SDLVideoContext(std::string windowTitle, uint32_t windowWidth, 
         this->drawableSizeFunc = SDL_Metal_GetDrawableSize;
     }
 #endif
+#ifdef BOREALIS_USE_VULKAN
+    if (api == RenderAPI::VULKAN)
+    {
+        windowFlags |= SDL_WINDOW_VULKAN;
+        this->drawableSizeFunc = SDL_Vulkan_GetDrawableSize;
+    }
+#endif
     if (VideoContext::FULLSCREEN)
     {
 #ifdef __WINRT__
@@ -321,6 +331,11 @@ void SDLVideoContext::beginFrame()
 void SDLVideoContext::endFrame()
 {
     this->render->endFrame();
+}
+
+void SDLVideoContext::waitIdle()
+{
+    this->render->waitIdle();
 }
 
 void SDLVideoContext::setSwapInterval(int interval)

@@ -40,6 +40,7 @@ class GLFWVideoContext : public VideoContext
     void clear(NVGcolor color) override;
     void beginFrame() override;
     void endFrame() override;
+    void waitIdle() override;
     void setSwapInterval(int interval) override;
     void resetState() override;
     double getScaleFactor() override;
