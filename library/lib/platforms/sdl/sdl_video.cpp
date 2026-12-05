@@ -19,6 +19,9 @@
 #ifdef __ANDROID__
 #include <borealis/core/thread.hpp>
 #endif
+#ifdef BOREALIS_USE_VULKAN
+#include <SDL2/SDL_vulkan.h>
+#endif
 #include <borealis/platforms/sdl/sdl_video.hpp>
 
 #include <cmath>
@@ -212,10 +215,16 @@ SDLVideoContext::SDLVideoContext(std::string windowTitle, uint32_t windowWidth, 
     windowFlags |= SDL_WINDOW_OPENGL;
     }
 #endif
-#if defined(BOREALIS_USE_METAL) && defined(__SDL2__)
+#if defined(BOREALIS_USE_METAL)
     if (api == RenderAPI::METAL)
     {
         windowFlags |= SDL_WINDOW_METAL;
+    }
+#endif
+#ifdef BOREALIS_USE_VULKAN
+    if (api == RenderAPI::VULKAN)
+    {
+        windowFlags |= SDL_WINDOW_VULKAN;
     }
 #endif
     if (VideoContext::FULLSCREEN)
@@ -311,6 +320,11 @@ void SDLVideoContext::endFrame()
     this->render->endFrame();
 }
 
+void SDLVideoContext::waitIdle()
+{
+    this->render->waitIdle();
+}
+
 void SDLVideoContext::setSwapInterval(int interval)
 {
     VideoContext::swapInterval = interval;
@@ -342,6 +356,10 @@ void SDLVideoContext::onFramebufferResized(int width, int height)
 #if defined(BOREALIS_USE_METAL) && defined(__SDL2__)
     if (this->render->getAPI() == RenderAPI::METAL)
         SDL_Metal_GetDrawableSize(this->window, &fWidth, &fHeight);
+#endif
+#ifdef BOREALIS_USE_VULKAN
+    if (this->render->getAPI() == RenderAPI::VULKAN)
+        SDL_Vulkan_GetDrawableSize(this->window, &fWidth, &fHeight);
 #endif
     this->scaleFactor = width > 0 ? fWidth * 1.0 / width : 1.0;
     this->render->onFramebufferResized(fWidth, fHeight);

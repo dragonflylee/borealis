@@ -75,6 +75,7 @@ class VideoRender
     virtual void beginFrame()          = 0;
     virtual void clear(NVGcolor color) = 0;
     virtual void endFrame()            = 0;
+    virtual void waitIdle() { }
 
     virtual void setSwapInterval(int interval) = 0;
 

@@ -373,6 +373,11 @@ void GLFWVideoContext::endFrame()
     this->render->endFrame();
 }
 
+void GLFWVideoContext::waitIdle()
+{
+    this->render->waitIdle();
+}
+
 void GLFWVideoContext::setSwapInterval(int interval)
 {
     VideoContext::swapInterval = interval;

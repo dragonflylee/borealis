@@ -216,6 +216,8 @@ jobs:
           install: >-
             mingw-w64-x86_64-ninja
             mingw-w64-x86_64-cc
+            mingw-w64-x86_64-vulkan-headers
+            mingw-w64-x86_64-vulkan-loader
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -227,7 +229,8 @@ jobs:
             -DPLATFORM_DESKTOP=ON \
             -DWIN32_TERMINAL=OFF \
             -DUSE_LIBROMFS=ON \
-            -DUSE_D3D11=ON
+            -DUSE_D3D11=ON \
+            -DBOREALIS_USE_VULKAN=ON
           cmake --build build
       - name: Upload dist
         uses: actions/upload-artifact@v7
@@ -255,12 +258,13 @@ jobs:
         run: |
           sudo apt update -y
           sudo apt install -y --no-install-recommends libdbus-1-dev libxkbcommon-dev \
-            libwayland-dev wayland-protocols xorg-dev
+            libwayland-dev wayland-protocols xorg-dev libvulkan-dev
       - name: Build
         run: |
           cmake -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake }} \
               -DPLATFORM_DESKTOP=ON \
-              -DUSE_LIBROMFS=ON
+              -DUSE_LIBROMFS=ON \
+              -DBOREALIS_USE_VULKAN=ON
           make -C build -j$(nproc)
           output_dir=borealis-linux-x86_64-${{ matrix.driver }}${{ matrix.ext }}
           strip build/borealis_demo
