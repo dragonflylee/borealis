@@ -177,6 +177,8 @@ bool Application::internalMainLoop()
     if (!Application::platform->mainLoopIteration() || Application::quitRequested)
     {
         Application::getWindowShouldCloseEvent()->fire();
+        Threading::clearPendingSyncTasks();
+        Application::frame();
         Application::exit();
         return false;
     }

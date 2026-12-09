@@ -93,6 +93,8 @@ class Threading
 
     static void stop();
 
+    static void clearPendingSyncTasks();
+
     static void performSyncTasks();
 
     static std::vector<std::function<void()>>* getSyncFunctions()
