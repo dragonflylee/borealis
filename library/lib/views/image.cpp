@@ -188,7 +188,12 @@ void Image::draw(NVGcontext* vg, float x, float y, float width, float height, St
     nvgBeginPath(vg);
     if (getClipsToBounds())
     {
-        nvgRoundedRect(vg, x, y, width, height, getCornerRadius());
+        // Fill the intersection of the view and the fitted image (no letterbox sampling).
+        float left   = std::max(x, coordX);
+        float top    = std::max(y, coordY);
+        float right  = std::min(x + width, coordX + this->imageWidth);
+        float bottom = std::min(y + height, coordY + this->imageHeight);
+        nvgRoundedRect(vg, left, top, right - left, bottom - top, getCornerRadius());
     }
     else
     {
