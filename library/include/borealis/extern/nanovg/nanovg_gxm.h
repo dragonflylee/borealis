@@ -312,6 +312,10 @@ static GXMNVGtexture *gxmnvg__allocTexture(GXMNVGcontext *gxm) {
 
 static GXMNVGtexture *gxmnvg__findTexture(GXMNVGcontext *gxm, int id) {
     int i;
+    // id 0 means "no image"; without this guard it would match any slot the
+    // garbage collector memset to zero and hand out a dead texture.
+    if (id == 0)
+        return NULL;
     for (i = 0; i < gxm->ntextures; i++)
         if (gxm->textures[i].id == id)
             return &gxm->textures[i];
@@ -1448,9 +1452,14 @@ static void gxmnvg__convexFillStencil(GXMNVGcontext *gxm, GXMNVGcall *call) {
     // Disable color output
     gxmnvg__setFragmentProgram(gxm, gxm->depth_texture_shader.prog.frag);
 
-    // Set texture
+    // Set texture. Fall back to the dummy texture (same idiom as
+    // gxmnvg__setUniforms) when the image is 0 or was deleted and collected —
+    // dereferencing the missing texture here was a GPU fault.
     tex = gxmnvg__findTexture(gxm, call->image);
-    sceGxmSetFragmentTexture(gxm->context, 0, &tex->texture.tex);
+    if (tex == NULL)
+        tex = gxmnvg__findTexture(gxm, gxm->dummyTex);
+    if (tex != NULL)
+        sceGxmSetFragmentTexture(gxm->context, 0, &tex->texture.tex);
 
     for (i = 0; i < npaths; i++) {
         for(int j = 0; j < paths[i].fillCount; j++) {
@@ -2040,7 +2049,9 @@ int nvgxmCreateImageFromHandle(NVGcontext *ctx, SceGxmTexture *texture) {
 NVGXMtexture *nvgxmImageHandle(NVGcontext *ctx, int image) {
     GXMNVGcontext *gxm = (GXMNVGcontext *) nvgInternalParams(ctx)->userPtr;
     GXMNVGtexture *tex = gxmnvg__findTexture(gxm, image);
-    return &tex->texture;
+    // image 0 (failed nvgCreateImage*) or a deleted texture: let the caller
+    // handle the failure instead of returning a pointer into NULL.
+    return tex ? &tex->texture : NULL;
 }
 
 #endif /* NANOVG_GL_IMPLEMENTATION */

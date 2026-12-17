@@ -101,6 +101,16 @@ struct NVGXMframebufferInitOptions {
     int display_width;
     int display_height;
     int display_stride;
+
+    /**
+     * Multisample mode of this framebuffer (render target + depth/stencil).
+     * Per-framebuffer so a custom FBO can differ from the window: e.g. the mpv
+     * video FBO uses SCE_GXM_MULTISAMPLE_NONE (a fullscreen video quad gains
+     * nothing from MSAA) and saves the ~6 MB CDRAM a 4X depth/stencil surface
+     * costs at 960x544. SCE_GXM_MULTISAMPLE_NONE == 0, so a caller that leaves
+     * this zero-initialised gets no multisampling.
+     */
+    SceGxmMultisampleMode msaa;
 };
 typedef struct NVGXMframebufferInitOptions NVGXMframebufferInitOptions;
 
@@ -561,6 +571,7 @@ NVGXMwindow *gxmCreateWindow(const NVGXMinitOptions *opts) {
             .display_width = DISPLAY_WIDTH,
             .display_height = DISPLAY_HEIGHT,
             .display_stride = DISPLAY_STRIDE,
+            .msaa = opts->msaa,  // window keeps the app-requested MSAA (UI AA)
     };
     window->fb = gxmCreateFramebuffer(&framebufferOpts);
     if (!window->fb) {
@@ -790,11 +801,26 @@ NVGXMframebuffer *gxmCreateFramebuffer(const NVGXMframebufferInitOptions *opts) 
     render_target_params.width = opts->display_width;
     render_target_params.height = opts->display_height;
     render_target_params.scenesPerFrame = opts->scenesPerFrame;
-    render_target_params.multisampleMode = gxm_internal.initOptions.msaa;
+    // Per-framebuffer MSAA (opts->msaa), not the global window mode, so a custom
+    // FBO (mpv video) can opt out of multisampling to save its depth/stencil.
+    render_target_params.multisampleMode = opts->msaa;
     render_target_params.multisampleLocations = 0;
     render_target_params.driverMemBlock = -1;
 
-    sceGxmCreateRenderTarget(&render_target_params, &fb->gxm_render_target);
+    // Fails under GPU-memory pressure (out of render targets / driver memory);
+    // unchecked, the NULL target used to reach sceGxmBeginScene and fault there.
+    if (sceGxmCreateRenderTarget(&render_target_params, &fb->gxm_render_target) != 0 ||
+        fb->gxm_render_target == NULL) {
+        gxmDeleteFramebuffer(fb);
+        return NULL;
+    }
+
+    // A custom render target whose texture allocation already failed has no
+    // backing memory: bail out before the memset below writes to NULL.
+    if (opts->render_target && opts->render_target->data == NULL) {
+        gxmDeleteFramebuffer(fb);
+        return NULL;
+    }
 
     fb->gxm_color_surfaces = (NVGXMcolorSurface *) malloc(opts->display_buffer_count * sizeof(NVGXMcolorSurface));
     if (fb->gxm_color_surfaces == NULL) {
@@ -824,7 +850,7 @@ NVGXMframebuffer *gxmCreateFramebuffer(const NVGXMframebufferInitOptions *opts) 
         sceGxmColorSurfaceInit(&fb->gxm_color_surfaces[i].surface,
                                opts->color_format,
                                opts->color_surface_type,
-                               (gxm_internal.initOptions.msaa == SCE_GXM_MULTISAMPLE_NONE)
+                               (opts->msaa == SCE_GXM_MULTISAMPLE_NONE)
                                ? SCE_GXM_COLOR_SURFACE_SCALE_NONE
                                : SCE_GXM_COLOR_SURFACE_SCALE_MSAA_DOWNSCALE,
                                SCE_GXM_OUTPUT_REGISTER_SIZE_32BIT,
@@ -839,11 +865,11 @@ NVGXMframebuffer *gxmCreateFramebuffer(const NVGXMframebufferInitOptions *opts) 
     unsigned int depth_stencil_height = ALIGN(opts->display_height, SCE_GXM_TILE_SIZEY);
     unsigned int depth_stencil_samples = depth_stencil_width * depth_stencil_height;
 
-    if (gxm_internal.initOptions.msaa == SCE_GXM_MULTISAMPLE_4X) {
+    if (opts->msaa == SCE_GXM_MULTISAMPLE_4X) {
         // samples increase in X and Y
         depth_stencil_samples *= 4;
         depth_stencil_width *= 2;
-    } else if (gxm_internal.initOptions.msaa == SCE_GXM_MULTISAMPLE_2X) {
+    } else if (opts->msaa == SCE_GXM_MULTISAMPLE_2X) {
         // samples increase in Y only
         depth_stencil_samples *= 2;
     }
@@ -882,7 +908,8 @@ void gxmDeleteFramebuffer(NVGXMframebuffer *fb) {
         free(fb->gxm_color_surfaces);
     }
 
-    sceGxmDestroyRenderTarget(fb->gxm_render_target);
+    if (fb->gxm_render_target)
+        sceGxmDestroyRenderTarget(fb->gxm_render_target);
 
     free(fb);
 }
