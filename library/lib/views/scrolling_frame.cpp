@@ -18,6 +18,7 @@
 #include <borealis/core/application.hpp>
 #include <borealis/core/touch/scroll_gesture.hpp>
 #include <borealis/core/touch/tap_gesture.hpp>
+#include <borealis/views/applet_frame.hpp>
 #include <borealis/views/scrolling_frame.hpp>
 
 namespace brls
@@ -113,7 +114,7 @@ void ScrollingFrame::updateScrollingIndicatior()
     float contentHeight = getContentHeight();
     float viewHeight    = getHeight();
 
-    if (contentHeight <= viewHeight || !showScrollingIndicator)
+    if (contentHeight <= viewHeight || !showScrollingIndicator || !globalScrollingIndicatorVisible)
     {
         scrollingIndicator->setAlpha(0);
         return;
@@ -128,6 +129,7 @@ void ScrollingFrame::updateScrollingIndicatior()
 
 void ScrollingFrame::draw(NVGcontext* vg, float x, float y, float width, float height, Style style, FrameContext* ctx)
 {
+    this->refreshBottomSafeInset();
     updateScrollingIndicatior();
     naturalScrollingBehaviour();
 
@@ -184,7 +186,7 @@ void ScrollingFrame::naturalScrollingBehaviour()
     if (focused || childFocused)
     {
         auto& state       = Application::getControllerState();
-        float bottomLimit = this->getContentHeight() - this->getScrollingAreaHeight();
+        float bottomLimit = this->getContentHeight() - this->effectiveScrollHeight();
 
         // Sets true on border hit to play sound only once
         static bool repeat = false;
@@ -245,7 +247,7 @@ View* ScrollingFrame::findTopMostFocusableView()
 
 void ScrollingFrame::naturalScrollingButtonProcessing(FocusDirection focusDirection, bool* repeat)
 {
-    float bottomLimit = this->getContentHeight() - this->getScrollingAreaHeight();
+    float bottomLimit = this->getContentHeight() - this->effectiveScrollHeight();
     float newOffset   = getContentOffsetY();
     bool isBorder     = false;
     switch (focusDirection)
@@ -344,6 +346,34 @@ float ScrollingFrame::getScrollingAreaHeight()
     return this->getHeight();
 }
 
+float ScrollingFrame::effectiveScrollHeight()
+{
+    float h = this->getScrollingAreaHeight() - this->bottomSafeInset;
+    // Guard against a tiny frame fully covered by the inset.
+    return h > 0.0f ? h : this->getScrollingAreaHeight();
+}
+
+void ScrollingFrame::refreshBottomSafeInset()
+{
+    // Auto-detect a floating footer overlay: reserve the height it overlaps.
+    float inset       = 0.0f;
+    for (Box* p = this->getParent(); p != nullptr; p = p->getParent())
+    {
+        if (AppletFrame* af = dynamic_cast<AppletFrame*>(p))
+        {
+            Box* footer = af->getFooter();
+            if (footer && footer->getVisibility() == Visibility::VISIBLE)
+            {
+                float overlap = (this->getY() + this->getScrollingAreaHeight()) - footer->getY();
+                if (overlap > 0.0f)
+                    inset = overlap;
+            }
+            break;
+        }
+    }
+    this->bottomSafeInset = inset;
+}
+
 void ScrollingFrame::willAppear(bool resetState)
 {
     this->prebakeScrolling();
@@ -428,7 +458,7 @@ void ScrollingFrame::scrollAnimationTick()
     if (this->contentView)
     {
         float contentHeight = this->getContentHeight();
-        float bottomLimit   = contentHeight - this->getScrollingAreaHeight();
+        float bottomLimit   = contentHeight - this->effectiveScrollHeight();
 
         if (this->contentOffsetY < 0)
             this->contentOffsetY = 0;
@@ -446,7 +476,7 @@ void ScrollingFrame::scrollAnimationTick()
 View* ScrollingFrame::getNextFocus(FocusDirection direction, View* currentView)
 {
     // To prevent sound click on empty scroll view
-    float bottomLimit    = this->getContentHeight() - this->getScrollingAreaHeight();
+    float bottomLimit    = this->getContentHeight() - this->effectiveScrollHeight();
     float contentOffsetY = this->getContentOffsetY();
     if (direction == FocusDirection::DOWN && contentOffsetY < (bottomLimit - 0.01f))
         return this;
@@ -555,6 +585,7 @@ bool ScrollingFrame::updateScrolling(bool animated)
         parent = parent->getParent();
     }
 
+    float viewportHeight = this->effectiveScrollHeight();
     float newScroll;
     if (focusedView && focusedView == this->scrollTopAnchor)
     {
@@ -564,11 +595,11 @@ bool ScrollingFrame::updateScrolling(bool animated)
     else
     {
         int currentSelectionMiddleOnScreen = localY + itemHeight / 2;
-        newScroll                          = currentSelectionMiddleOnScreen - this->getHeight() / 2;
+        newScroll                          = currentSelectionMiddleOnScreen - viewportHeight / 2;
     }
 
     float contentHeight = this->getContentHeight();
-    float bottomLimit   = contentHeight - this->getScrollingAreaHeight();
+    float bottomLimit   = contentHeight - this->effectiveScrollHeight();
 
     if (newScroll < 0)
         newScroll = 0;

@@ -94,6 +94,10 @@ class ScrollingFrame : public Box
         showScrollingIndicator = visible;
     }
 
+    /// Global kill-switch for the scroll indicators, driven by the "scrollbar" setting.
+    static void setScrollingIndicatorVisibleGlobal(bool visible) { globalScrollingIndicatorVisible = visible; }
+    static bool isScrollingIndicatorVisibleGlobal() { return globalScrollingIndicatorVisible; }
+
     /** Marks a view as the "top anchor": focusing it scrolls to the top instead of centering. */
     void setScrollTopAnchor(View* view)
     {
@@ -109,6 +113,7 @@ class ScrollingFrame : public Box
     bool updateScrollingOnNextFrame = false;
     bool childFocused               = false;
     bool showScrollingIndicator     = true;
+    inline static bool globalScrollingIndicatorVisible = true;
 
     float middleY = 0; // y + height/2
     float bottomY = 0; // y + height
@@ -123,6 +128,11 @@ class ScrollingFrame : public Box
 
     float getScrollingAreaTopBoundary();
     float getScrollingAreaHeight();
+
+    // Height usable for focus/scroll math (scrolling area minus footer overlay).
+    float effectiveScrollHeight();
+    void refreshBottomSafeInset();
+    float bottomSafeInset = 0.0f;
 
     float getContentHeight();
 

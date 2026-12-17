@@ -118,6 +118,9 @@ static StyleValues styleValues = {
     { "brls/shadow/opacity", 63.75f },
     { "brls/shadow/offset", 10.0f },
 
+    // BottomBar (floating hints overlay) — shared height with the Dropdown list.
+    { "brls/bottom_bar/height", 108.0f },
+
     // Dropdown
     { "brls/dropdown/listPadding", 40.0f },
     { "brls/dropdown/listPaddingSides", 232.0f },

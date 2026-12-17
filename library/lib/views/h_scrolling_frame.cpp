@@ -113,7 +113,7 @@ void HScrollingFrame::updateScrollingIndicatior()
     float contentWidth = getContentWidth();
     float viewWidth    = getWidth();
 
-    if (contentWidth <= viewWidth || !showScrollingIndicator)
+    if (contentWidth <= viewWidth || !showScrollingIndicator || !ScrollingFrame::isScrollingIndicatorVisibleGlobal())
     {
         scrollingIndicator->setAlpha(0);
         return;
