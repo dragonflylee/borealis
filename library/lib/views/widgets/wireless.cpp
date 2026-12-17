@@ -28,36 +28,36 @@ extern "C"
 namespace brls
 {
 
-WirelessWidget::WirelessWidget()
+WirelessWidget::WirelessWidget(float scale)
 {
     platform = Application::getPlatform();
     if (!platform->canShowWirelessLevel())
         return;
 
-    setSize(Size(44, 44));
+    setSize(Size(44 * scale, 44 * scale));
 
     _0 = new Image();
-    _0->setSize(Size(44, 44));
+    _0->setSize(Size(44 * scale, 44 * scale));
     _0->setScalingType(ImageScalingType::FIT);
     _0->detach();
 
     _1 = new Image();
-    _1->setSize(Size(44, 44));
+    _1->setSize(Size(44 * scale, 44 * scale));
     _1->setScalingType(ImageScalingType::FIT);
     _1->detach();
 
     _2 = new Image();
-    _2->setSize(Size(44, 44));
+    _2->setSize(Size(44 * scale, 44 * scale));
     _2->setScalingType(ImageScalingType::FIT);
     _2->detach();
 
     _3 = new Image();
-    _3->setSize(Size(44, 44));
+    _3->setSize(Size(44 * scale, 44 * scale));
     _3->setScalingType(ImageScalingType::FIT);
     _3->detach();
 
     ethernet = new Image();
-    ethernet->setSize(Size(44, 44));
+    ethernet->setSize(Size(44 * scale, 44 * scale));
     ethernet->setScalingType(ImageScalingType::FIT);
     ethernet->detach();
 
@@ -131,6 +131,10 @@ void WirelessWidget::updateState()
 
 void WirelessWidget::draw(NVGcontext* vg, float x, float y, float width, float height, Style style, FrameContext* ctx)
 {
+    // The ctor early-returns leaving images null when unsupported: bail out before dereferencing them.
+    if (!platform->canShowWirelessLevel())
+        return;
+
     updateState();
 
     if (hasEthernetConnection)

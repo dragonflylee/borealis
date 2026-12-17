@@ -27,12 +27,14 @@ namespace brls
 class BatteryWidget : public Box
 {
   public:
-    BatteryWidget();
+    // scale shrinks the whole widget uniformly (1.0 = the 44px status-bar size).
+    explicit BatteryWidget(float scale = 1.0f);
 
     void draw(NVGcontext* vg, float x, float y, float width, float height, Style style, FrameContext* ctx) override;
     static View* create();
 
   private:
+    float scale = 1.0f;
     Rectangle* level;
     Platform* platform;
 
