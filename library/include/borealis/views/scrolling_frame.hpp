@@ -93,6 +93,12 @@ class ScrollingFrame : public Box
         showScrollingIndicator = visible;
     }
 
+    /** Marks a view as the "top anchor": focusing it scrolls to the top instead of centering. */
+    void setScrollTopAnchor(View* view)
+    {
+        this->scrollTopAnchor = view;
+    }
+
     static View* create();
 
   protected:
@@ -120,6 +126,7 @@ class ScrollingFrame : public Box
     float getContentHeight();
 
     ScrollingBehavior behavior = ScrollingBehavior::NATURAL;
+    View* scrollTopAnchor = nullptr;  // CENTERED: focusing this scrolls to the top
     bool naturalScrollingCanScroll = false;
     void naturalScrollingBehaviour();
     void naturalScrollingButtonProcessing(FocusDirection focusDirection, bool* repeat);

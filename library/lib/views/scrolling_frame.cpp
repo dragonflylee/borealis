@@ -555,8 +555,17 @@ bool ScrollingFrame::updateScrolling(bool animated)
         parent = parent->getParent();
     }
 
-    int currentSelectionMiddleOnScreen = localY + itemHeight / 2;
-    float newScroll                    = currentSelectionMiddleOnScreen - this->getHeight() / 2;
+    float newScroll;
+    if (focusedView && focusedView == this->scrollTopAnchor)
+    {
+        // Top anchor (e.g. below a detail hero): scroll to the top when focused.
+        newScroll = 0;
+    }
+    else
+    {
+        int currentSelectionMiddleOnScreen = localY + itemHeight / 2;
+        newScroll                          = currentSelectionMiddleOnScreen - this->getHeight() / 2;
+    }
 
     float contentHeight = this->getContentHeight();
     float bottomLimit   = contentHeight - this->getScrollingAreaHeight();
