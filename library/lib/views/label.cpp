@@ -592,7 +592,8 @@ void Label::onLayout()
         // Cannot do it in the measure function because the margins are not applied yet there
         auto vg = Application::getNVGContext();
         nvgFontSize(vg, this->fontSize);
-        nvgTextAlign(vg, this->getNVGHorizontalAlign() | this->getNVGVerticalAlign());
+        // Always measure from the start so the ellipsis cutoff works regardless of alignment.
+        nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_TOP);
         nvgFontFaceId(vg, this->font);
         nvgTextLineHeight(vg, this->lineHeight);
 
