@@ -49,6 +49,7 @@ class HScrollingFrame : public Box
     View* getNextFocus(FocusDirection direction, View* currentView) override;
     View* getDefaultFocus() override;
     enum Sound getFocusSound() override;
+    bool getHighlightScissor(Rect* scissor) override;
     Rect getVisibleFrame();
 
     /**

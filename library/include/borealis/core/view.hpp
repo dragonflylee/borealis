@@ -245,6 +245,10 @@ class View
     float highlightPadding      = 0.0f;
     float highlightCornerRadius = 0.0f;
 
+    // Optional per-view override of theme["brls/highlight/background"].
+    NVGcolor highlightBackgroundColor{};
+    bool hasHighlightBackgroundColor = false;
+
     Animatable clickAlpha = 0.0f; // animated between 0 and 1
 
     bool highlightShaking = false;
@@ -930,6 +934,13 @@ class View
         this->highlightCornerRadius = radius;
     }
 
+    /** Overrides the theme highlight background color (alpha multiplied with the animation). */
+    inline void setHighlightBackgroundColor(NVGcolor color)
+    {
+        this->highlightBackgroundColor    = color;
+        this->hasHighlightBackgroundColor = true;
+    }
+
     // -----------------------------------------------------------
 
     /**
@@ -1262,6 +1273,12 @@ class View
       * Called each frame
       */
     void frameHighlight(FrameContext* ctx);
+
+    /** Fills *scissor* with this view's clipping rect and returns true; default is false. */
+    virtual bool getHighlightScissor(Rect* scissor)
+    {
+        return false;
+    }
 
     /**
       * Called by frame() to draw the view onscreen.

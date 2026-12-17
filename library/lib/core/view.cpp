@@ -307,14 +307,24 @@ void View::drawClickAnimation(NVGcontext* vg, FrameContext* ctx, Rect frame)
 
     color.a *= this->clickAlpha;
 
+    // Let the pulse bleed slightly past the view frame as a halo.
+    float overshoot = 4.0f;
+
+    // Follow the view rounding; the radius grows by the overshoot so arcs stay concentric.
+    float radius = this->cornerRadius;
+    if (radius <= 0.0f)
+        radius = this->highlightCornerRadius;
+    if (radius <= 0.0f)
+        radius = 4.0f;
+
     nvgFillColor(vg, a(color));
     nvgBeginPath(vg);
-
-    if (this->cornerRadius > 0.0f)
-        nvgRoundedRect(vg, frame.getMinX(), frame.getMinY(), frame.getWidth(), frame.getHeight(), this->cornerRadius);
-    else
-        nvgRoundedRect(vg, frame.getMinX(), frame.getMinY(), frame.getWidth(), frame.getHeight(), 4);
-
+    nvgRoundedRect(vg,
+        frame.getMinX() - overshoot,
+        frame.getMinY() - overshoot,
+        frame.getWidth() + overshoot * 2,
+        frame.getHeight() + overshoot * 2,
+        radius + overshoot);
     nvgFill(vg);
 }
 
@@ -538,6 +548,14 @@ void View::drawHighlight(NVGcontext* vg, Theme theme, float alpha, Style style, 
     nvgSave(vg);
     nvgResetScissor(vg);
 
+    // The highlight is a screen-space overlay: re-apply the scrolling ancestors' clip.
+    for (View* ancestor = this->getParent(); ancestor != nullptr; ancestor = ancestor->getParent())
+    {
+        Rect scissor;
+        if (ancestor->getHighlightScissor(&scissor))
+            nvgIntersectScissor(vg, scissor.getMinX(), scissor.getMinY(), scissor.getWidth(), scissor.getHeight());
+    }
+
     float padding      = this->highlightPadding;
     float cornerRadius = this->highlightCornerRadius;
     float strokeWidth  = style["brls/highlight/stroke_width"];
@@ -546,6 +564,10 @@ void View::drawHighlight(NVGcontext* vg, Theme theme, float alpha, Style style, 
     float y      = this->getY() - padding - strokeWidth / 2;
     float width  = this->getWidth() + padding * 2 + strokeWidth;
     float height = this->getHeight() + padding * 2 + strokeWidth;
+
+    // Grow the corner radius with the rect inflation so arcs stay concentric.
+    if (cornerRadius > 0.0f)
+        cornerRadius += padding + strokeWidth / 2;
 
     // Shake animation
     if (this->highlightShaking)
@@ -581,8 +603,10 @@ void View::drawHighlight(NVGcontext* vg, Theme theme, float alpha, Style style, 
     if (background)
     {
         // Background
-        NVGcolor highlightBackgroundColor = theme["brls/highlight/background"];
-        nvgFillColor(vg, RGBAf(highlightBackgroundColor.r, highlightBackgroundColor.g, highlightBackgroundColor.b, this->highlightAlpha));
+        NVGcolor highlightBackgroundColor = this->hasHighlightBackgroundColor
+            ? this->highlightBackgroundColor
+            : theme["brls/highlight/background"];
+        nvgFillColor(vg, RGBAf(highlightBackgroundColor.r, highlightBackgroundColor.g, highlightBackgroundColor.b, highlightBackgroundColor.a * this->highlightAlpha));
         nvgBeginPath(vg);
         nvgRoundedRect(vg, x, y, width, height, cornerRadius);
         nvgFill(vg);
@@ -2295,6 +2319,10 @@ void View::registerCommonAttributes()
 
     this->registerFloatXMLAttribute("highlightCornerRadius", [this](float value) {
         this->setHighlightCornerRadius(value);
+    });
+
+    this->registerColorXMLAttribute("highlightBackgroundColor", [this](NVGcolor value) {
+        this->setHighlightBackgroundColor(value);
     });
 
     // Misc
