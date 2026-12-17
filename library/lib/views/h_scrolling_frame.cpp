@@ -157,8 +157,9 @@ void HScrollingFrame::naturalScrollingBehaviour()
     {
         // If current focus view is outside scrolling bounds,
         // change focus to this.
+        // currentFocus may be null (the focused view was destroyed).
         View* currentFocus = Application::getCurrentFocus();
-        if (!currentFocus->getFrame().inscribed(getFrame()))
+        if (!currentFocus || !currentFocus->getFrame().inscribed(getFrame()))
         {
             Application::giveFocus(this);
         }
@@ -230,7 +231,8 @@ View* HScrollingFrame::findLeftMostFocusableView()
         if (focusCheckDefaultFocus)
             focusCheck = focusCheckDefaultFocus;
 
-        while (focusCheck && !focusCheck->getFrame().inscribed(frame))
+        // Box::hitTest may return a non-focusable Box: keep walking.
+        while (focusCheck && (!focusCheck->isFocusable() || !focusCheck->getFrame().inscribed(frame)))
         {
             focusCheck = focusCheck->getParent()->getNextFocus(FocusDirection::RIGHT, focusCheck);
         }
@@ -262,7 +264,13 @@ void HScrollingFrame::naturalScrollingButtonProcessing(FocusDirection focusDirec
 
     setContentOffsetX(newOffset, false);
     View* current = Application::getCurrentFocus();
-    View* next    = current->getParent()->getNextFocus(focusDirection, current);
+    // The focused view may be null or detached: recover by taking the focus.
+    if (!current || !current->hasParent())
+    {
+        Application::giveFocus(this);
+        return;
+    }
+    View* next = current->getParent()->getNextFocus(focusDirection, current);
     if (next)
     {
         if (current != next->getDefaultFocus())
@@ -280,7 +288,8 @@ void HScrollingFrame::naturalScrollingButtonProcessing(FocusDirection focusDirec
     if (isBorder && !*repeat)
     {
         *repeat = true;
-        Application::getCurrentFocus()->shakeHighlight(focusDirection);
+        if (Application::getCurrentFocus())
+            Application::getCurrentFocus()->shakeHighlight(focusDirection);
         Application::getAudioPlayer()->play(SOUND_FOCUS_ERROR);
     }
 }
@@ -510,7 +519,8 @@ View* HScrollingFrame::getParentNavigationDecision(View* from, View* newFocus, F
         if (from == contentView)
         {
             naturalScrollingCanScroll = true;
-            if (currentFocus->getFrame().inscribed(this->getFrame()))
+            // currentFocus may be null (focused view destroyed)
+            if (currentFocus && currentFocus->getFrame().inscribed(this->getFrame()))
                 return currentFocus;
 
             return this;
@@ -525,7 +535,7 @@ View* HScrollingFrame::getParentNavigationDecision(View* from, View* newFocus, F
             naturalScrollingCanScroll = true;
     }
 
-    if (currentFocus->getFrame().inscribed(this->getFrame()))
+    if (currentFocus && currentFocus->getFrame().inscribed(this->getFrame()))
         return currentFocus;
 
     return this;
