@@ -592,6 +592,13 @@ Rect ScrollingFrame::getVisibleFrame()
     return frame;
 }
 
+bool ScrollingFrame::getHighlightScissor(Rect* scissor)
+{
+    // Clip descendants' highlight on the scrolling axis only.
+    *scissor = Rect(-100000.0f, this->getScrollingAreaTopBoundary(), 200000.0f, this->getScrollingAreaHeight());
+    return true;
+}
+
 enum Sound ScrollingFrame::getFocusSound()
 {
     if (!contentView->getDefaultFocus())

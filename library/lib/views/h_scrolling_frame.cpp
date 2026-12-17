@@ -344,6 +344,13 @@ float HScrollingFrame::getScrollingAreaWidth()
     return this->getWidth();
 }
 
+bool HScrollingFrame::getHighlightScissor(Rect* scissor)
+{
+    // Clip descendants' highlight on the scrolling axis only.
+    *scissor = Rect(this->getScrollingAreaLeftBoundary(), -100000.0f, this->getScrollingAreaWidth(), 200000.0f);
+    return true;
+}
+
 void HScrollingFrame::willAppear(bool resetState)
 {
     this->prebakeScrolling();
