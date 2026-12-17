@@ -528,9 +528,8 @@ void Application::navigate(FocusDirection direction, bool repeating)
 
     Application::repetitionOldFocus = Application::currentFocus;
 
-    // Dismiss navigation if input type was changed
-    if (Application::setInputType(InputType::GAMEPAD))
-        return;
+    // Do not swallow the navigation when switching back to gamepad input.
+    Application::setInputType(InputType::GAMEPAD);
 
     View* currentFocus = Application::currentFocus;
 

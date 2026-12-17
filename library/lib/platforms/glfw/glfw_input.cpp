@@ -123,6 +123,20 @@ static void glfwTouchCallback(GLFWwindow* window, int touch, int action, double 
 }
 #endif
 
+// Keys tapped between two polls are latched so they still produce one step.
+static bool stickyKeys[GLFW_KEY_LAST + 1] = {};
+
+static inline bool stickyKeyDown(GLFWwindow* window, int key)
+{
+    bool down = glfwGetKey(window, key) != 0;
+    if (key >= 0 && key <= GLFW_KEY_LAST && stickyKeys[key])
+    {
+        stickyKeys[key] = false;
+        down            = true;
+    }
+    return down;
+}
+
 // Map remote/media scancodes GLFW reports as unknown keys
 static int translateScancode(int key, int scancode)
 {
@@ -172,6 +186,8 @@ static int translateScancode(int key, int scancode)
 void GLFWInputManager::keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
     auto* self = (GLFWInputManager*)Application::getPlatform()->getInputManager();
+    if (action == GLFW_PRESS && key >= 0 && key <= GLFW_KEY_LAST)
+        stickyKeys[key] = true;
     KeyState state {};
     state.key            = (BrlsKeyboardScancode)translateScancode(key, scancode);
     state.mods           = mods;
@@ -293,6 +309,46 @@ void GLFWInputManager::updateUnifiedControllerState(ControllerState* state)
     for (size_t i = 0; i < _AXES_MAX; i++)
         state->axes[i] = 0;
 
+    // Remote navigation injection (GMCA_NAV_PIPE): one token per file read, for a few frames.
+    static const char* navPipe = std::getenv("GMCA_NAV_PIPE");
+    if (navPipe)
+    {
+        static int injBtn = -1, injFrames = 0;
+        if (injFrames <= 0)
+        {
+            injBtn = -1;
+            if (std::FILE* f = std::fopen(navPipe, "r"))
+            {
+                char tok[16] = {};
+                if (std::fgets(tok, sizeof(tok), f))
+                {
+                    for (char* p = tok; *p; ++p)
+                        if (*p == '\n' || *p == '\r') { *p = 0; break; }
+                    if (!std::strcmp(tok, "up")) injBtn = BUTTON_UP;
+                    else if (!std::strcmp(tok, "down")) injBtn = BUTTON_DOWN;
+                    else if (!std::strcmp(tok, "left")) injBtn = BUTTON_LEFT;
+                    else if (!std::strcmp(tok, "right")) injBtn = BUTTON_RIGHT;
+                    else if (!std::strcmp(tok, "a")) injBtn = BUTTON_A;
+                    else if (!std::strcmp(tok, "b")) injBtn = BUTTON_B;
+                    else if (!std::strcmp(tok, "x")) injBtn = BUTTON_X;
+                    else if (!std::strcmp(tok, "y")) injBtn = BUTTON_Y;
+                }
+                std::fclose(f);
+                if (injBtn >= 0) injFrames = 2;
+                if (std::FILE* t = std::fopen(navPipe, "w")) std::fclose(t); // consume token
+            }
+        }
+        if (injFrames > 0 && injBtn >= 0)
+        {
+            state->buttons[injBtn] = true;
+            if (injBtn == BUTTON_UP) state->buttons[BUTTON_NAV_UP] = true;
+            else if (injBtn == BUTTON_DOWN) state->buttons[BUTTON_NAV_DOWN] = true;
+            else if (injBtn == BUTTON_LEFT) state->buttons[BUTTON_NAV_LEFT] = true;
+            else if (injBtn == BUTTON_RIGHT) state->buttons[BUTTON_NAV_RIGHT] = true;
+            injFrames--;
+        }
+    }
+
     if (!glfwGetWindowAttrib(window, GLFW_FOCUSED))
     {
         // Drop held extra keys, no release arrives while unfocused
@@ -321,15 +377,15 @@ void GLFWInputManager::updateUnifiedControllerState(ControllerState* state)
 
     // Add keyboard keys on top of gamepad buttons
     if (Application::isSwapInputKeys()) {
-        state->buttons[BUTTON_B] |= glfwGetKey(this->window, GLFW_KEY_KP_ENTER) != 0;
-        state->buttons[BUTTON_B] |= glfwGetKey(this->window, GLFW_KEY_ENTER) != 0;
-        state->buttons[BUTTON_A] |= glfwGetKey(this->window, GLFW_KEY_ESCAPE) != 0;
+        state->buttons[BUTTON_B] |= stickyKeyDown(this->window, GLFW_KEY_KP_ENTER);
+        state->buttons[BUTTON_B] |= stickyKeyDown(this->window, GLFW_KEY_ENTER);
+        state->buttons[BUTTON_A] |= stickyKeyDown(this->window, GLFW_KEY_ESCAPE);
         state->buttons[BUTTON_A] |= getKeyboardKeyState(BRLS_KBD_KEY_BACK);
         state->buttons[BUTTON_A] |= glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
     } else {
-        state->buttons[BUTTON_A] |= glfwGetKey(this->window, GLFW_KEY_KP_ENTER) != 0;
-        state->buttons[BUTTON_A] |= glfwGetKey(this->window, GLFW_KEY_ENTER) != 0;
-        state->buttons[BUTTON_B] |= glfwGetKey(this->window, GLFW_KEY_ESCAPE) != 0;
+        state->buttons[BUTTON_A] |= stickyKeyDown(this->window, GLFW_KEY_KP_ENTER);
+        state->buttons[BUTTON_A] |= stickyKeyDown(this->window, GLFW_KEY_ENTER);
+        state->buttons[BUTTON_B] |= stickyKeyDown(this->window, GLFW_KEY_ESCAPE);
         state->buttons[BUTTON_B] |= getKeyboardKeyState(BRLS_KBD_KEY_BACK);
         state->buttons[BUTTON_B] |= glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
     }
@@ -345,10 +401,10 @@ void GLFWInputManager::updateUnifiedControllerState(ControllerState* state)
     state->buttons[BUTTON_LT] |= glfwGetKey(this->window, GLFW_KEY_PAGE_UP) != 0;
     state->buttons[BUTTON_RT] |= glfwGetKey(this->window, GLFW_KEY_PAGE_DOWN) != 0;
 
-    state->buttons[BUTTON_UP] |= glfwGetKey(this->window, GLFW_KEY_UP) != 0;
-    state->buttons[BUTTON_RIGHT] |= glfwGetKey(this->window, GLFW_KEY_RIGHT) != 0;
-    state->buttons[BUTTON_DOWN] |= glfwGetKey(this->window, GLFW_KEY_DOWN) != 0;
-    state->buttons[BUTTON_LEFT] |= glfwGetKey(this->window, GLFW_KEY_LEFT) != 0;
+    state->buttons[BUTTON_UP] |= stickyKeyDown(this->window, GLFW_KEY_UP);
+    state->buttons[BUTTON_RIGHT] |= stickyKeyDown(this->window, GLFW_KEY_RIGHT);
+    state->buttons[BUTTON_DOWN] |= stickyKeyDown(this->window, GLFW_KEY_DOWN);
+    state->buttons[BUTTON_LEFT] |= stickyKeyDown(this->window, GLFW_KEY_LEFT);
 
     state->buttons[BUTTON_NAV_UP] |= state->buttons[BUTTON_UP];
     state->buttons[BUTTON_NAV_RIGHT] |= state->buttons[BUTTON_RIGHT];
