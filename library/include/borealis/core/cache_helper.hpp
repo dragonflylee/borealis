@@ -35,9 +35,13 @@ struct Node
     /// Reference count, 1 for each cache hit
     size_t count = 1;
 
-    Node(K k, T v)
+    /// Memory the cached value pins (GPU texture bytes); 0 when unknown.
+    size_t bytes = 0;
+
+    Node(K k, T v, size_t b = 0)
         : key(k)
         , value(v)
+        , bytes(b)
     {
     }
 };
@@ -80,20 +84,27 @@ class LRUCache
         return cacheMap[key]->value;
     }
 
-    void set(K key, T value)
+    void set(K key, T value, size_t bytes = 0)
     {
         if (isCacheHit(key))
         {
             throw std::logic_error("Can not cache the same key twice.");
         }
 
-        // Check capacity limits
+        // Check capacity limits (+1: make room for the entry being added)
         if (cacheList.size() >= capacity)
         {
-            deleteCache(cacheList.size() - capacity);
+            deleteCache(cacheList.size() - capacity + 1);
+        }
+        // Byte capacity: evict LRU entries until the new entry fits.
+        while (byteCapacity != 0 && totalBytes + bytes > byteCapacity && !cacheList.empty())
+        {
+            if (deleteCache(1) != 0)
+                break;
         }
         // Add new cache
-        cacheList.push_front(Node<K, T>(key, value));
+        totalBytes += bytes;
+        cacheList.push_front(Node<K, T>(key, value, bytes));
 
         // Update the values of two maps
         cacheMap[key]                  = cacheList.begin();
@@ -138,6 +149,19 @@ class LRUCache
             deleteCache(cacheList.size() - capacity);
         }
     }
+
+    /// Cap the total bytes pinned by cached values (0 = unlimited).
+    void setByteCapacity(size_t bytes)
+    {
+        this->byteCapacity = bytes;
+        while (byteCapacity != 0 && totalBytes > byteCapacity && !cacheList.empty())
+        {
+            if (deleteCache(1) != 0)
+                break;
+        }
+    }
+
+    size_t bytesUsed() const { return totalBytes; }
 
     /**
      * A dirty cache is not able to be hit
@@ -186,6 +210,8 @@ class LRUCache
 
   private:
     size_t capacity = 1;
+    size_t byteCapacity = 0;  // 0 = unlimited
+    size_t totalBytes   = 0;
     T defaultValue;
     std::list<Node<K, T>> cacheList;
     std::unordered_map<K, CacheIter> cacheMap;
@@ -209,6 +235,7 @@ class LRUCache
             if (i->count <= 0)
             {
                 num--;
+                totalBytes -= i->bytes;
                 nvgDeleteImage(vg, i->value);
                 cacheMap.erase(i->key);
                 valueMap.erase(i->value);
@@ -247,14 +274,19 @@ class TextureCache : public Singleton<TextureCache>
 
     int getCache(const std::string& key) { return cache.get(key); }
 
-    /**
-     * Add cache
-     */
-    void addCache(const std::string& key, size_t texture)
+    /** Add cache; `bytes` = memory the texture pins (estimated as w*h*4 when 0). */
+    void addCache(const std::string& key, size_t texture, size_t bytes = 0)
     {
         if (texture <= 0)
             return;
-        cache.set(key, texture);
+        if (bytes == 0)
+        {
+            int w = 0, h = 0;
+            nvgImageSize(brls::Application::getNVGContext(), (int)texture, &w, &h);
+            if (w > 0 && h > 0)
+                bytes = (size_t)w * h * 4;
+        }
+        cache.set(key, texture, bytes);
     }
 
     /**
