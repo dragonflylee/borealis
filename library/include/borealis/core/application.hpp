@@ -361,6 +361,10 @@ class Application
 
     static void tryDeinitFirstResponder(View* view);
 
+    // Called by View::~View() to drop every reference the application may
+    // still hold on a view being destroyed; no event is fired on it.
+    static void onViewDestroyed(View* view);
+
     static void addToWatchedKeys(const BrlsKeyCombination key);
 
     static void removeWatchedKeys(const BrlsKeyCombination key);
