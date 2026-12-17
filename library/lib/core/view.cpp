@@ -1528,11 +1528,8 @@ View::~View()
         }
     }
 
-    // Focus sanity check
-    if (Application::getCurrentFocus() == this)
-        Application::giveFocus(nullptr);
-
-    Application::tryDeinitFirstResponder(this);
+    // Drop every application reference to this view (giveFocus(nullptr) is a no-op).
+    Application::onViewDestroyed(this);
     for (GestureRecognizer* recognizer : this->gestureRecognizers)
         delete recognizer;
 

@@ -1080,6 +1080,33 @@ void Application::addToFreeQueue(View* view)
     Application::deletionPool.push_back(view);
 }
 
+void Application::onViewDestroyed(View* view)
+{
+    // The view is in its destructor: forget every reference we may hold
+    // without firing any event on it. giveFocus(nullptr) is a no-op by design.
+    if (Application::currentFocus == view)
+    {
+        Application::currentFocus = nullptr;
+
+        // A null focus kills button navigation; schedule a fallback refocus
+        // on the next iteration if the focus is still orphaned.
+        sync([]() {
+            if (!Application::currentFocus && !Application::activitiesStack.empty())
+                Application::giveFocus(Application::activitiesStack[Application::activitiesStack.size() - 1]->getDefaultFocus());
+        });
+    }
+
+    if (Application::repetitionOldFocus == view)
+        Application::repetitionOldFocus = nullptr;
+
+    // The focus stack also holds raw pointers popped/freed by popActivity.
+    Application::focusStack.erase(
+        std::remove(Application::focusStack.begin(), Application::focusStack.end(), view),
+        Application::focusStack.end());
+
+    Application::tryDeinitFirstResponder(view);
+}
+
 void Application::tryDeinitFirstResponder(View* view)
 {
     if (!view)
