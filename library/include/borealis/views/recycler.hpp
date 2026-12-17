@@ -241,6 +241,10 @@ class RecyclerFrame : public ScrollingFrame
     bool deleteDataSource          = false;
     bool layouted                  = false;
 
+    // Last viewport size seen by onLayout (per-instance, cf. checkSize()).
+    float oldWidth  = 0;
+    float oldHeight = 0;
+
     uint32_t visibleMin, visibleMax;
 
     IndexPath defaultCellFocus;
@@ -257,7 +261,7 @@ class RecyclerFrame : public ScrollingFrame
     std::map<std::string, std::vector<RecyclerCell*>*> queueMap;
     std::map<std::string, std::function<RecyclerCell*(void)>> allocationMap;
 
-    bool checkWidth();
+    bool checkSize();
 
     void cacheCellFrames();
     void cellsRecyclingLoop();

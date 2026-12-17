@@ -366,17 +366,15 @@ void RecyclerFrame::cacheCellFrames()
     }
 }
 
-bool RecyclerFrame::checkWidth()
+bool RecyclerFrame::checkSize()
 {
-    float width           = getWidth();
-    static float oldWidth = width;
-    if ((int)oldWidth != (int)width && width != 0)
-    {
-        oldWidth = width;
-        return true;
-    }
-    oldWidth = width;
-    return false;
+    // Trigger a reload whenever the viewport width OR height changes.
+    float width  = getWidth();
+    float height = getHeight();
+    bool changed = ((int)oldWidth != (int)width || (int)oldHeight != (int)height) && width != 0 && height != 0;
+    oldWidth  = width;
+    oldHeight = height;
+    return changed;
 }
 
 void RecyclerFrame::cellsRecyclingLoop()
@@ -531,7 +529,7 @@ void RecyclerFrame::onLayout()
 {
     ScrollingFrame::onLayout();
     this->contentBox->setWidth(this->getWidth());
-    if (checkWidth())
+    if (checkSize())
     {
         layouted = true;
         reloadData();
