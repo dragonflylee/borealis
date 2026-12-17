@@ -214,6 +214,9 @@ void AppletFrame::setContentView(View* view)
     this->addView(this->contentView, 1);
 
     this->updateAppletFrameItem();
+
+    // A stacked content view fills the width: drop the sidebar inset.
+    this->footer->setContentStacked(this->contentViewStack.size() > 1);
 }
 
 void AppletFrame::handleXMLElement(tinyxml2::XMLElement* element)

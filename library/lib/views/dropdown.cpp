@@ -39,6 +39,7 @@ const std::string dropdownFrameXML = R"xml(
                 id="brls/dropdown/content"
                 width="auto"
                 height="330"
+                marginBottom="@style/brls/bottom_bar/height"
                 axis="column"
                 backgroundColor="@theme/brls/background">
 
@@ -128,7 +129,10 @@ Dropdown::Dropdown(std::string title, std::vector<std::string> values, ValueSele
         + style["brls/dropdown/listPadding"] // bottom
         ;
 
-    content->setHeight(min(height, Application::contentHeight * 0.73f));
+    // Cap so the list plus the reserved bottom-bar band always fit on screen.
+    float bottomBar = style["brls/bottom_bar/height"];
+    float ceiling   = min(Application::contentHeight * 0.73f, Application::contentHeight - bottomBar);
+    content->setHeight(min(height, ceiling));
 }
 
 int Dropdown::numberOfRows(RecyclerFrame* recycler, int section)

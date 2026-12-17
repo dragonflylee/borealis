@@ -19,26 +19,33 @@
 #include <borealis/core/application.hpp>
 #include <borealis/core/bind.hpp>
 #include <borealis/core/box.hpp>
-#include <borealis/views/image.hpp>
-#include <borealis/views/label.hpp>
 
 namespace brls
 {
 
+// The bottom bar floats the controller button hints bottom-right on a soft fade.
 class BottomBar : public Box
 {
   public:
     BottomBar();
-    void draw(NVGcontext* vg, float x, float y, float width, float height, Style style, FrameContext* ctx) override;
     static View* create();
 
+    // Only the hints (children) may grab touch; the empty area falls through.
+    View* hitTest(Point point) override;
+
+    // px from the window left edge where the gradient starts (sidebar width).
+    void setContentInsetLeft(float inset);
+
+    // When a view is stacked on top (full-width), the scrim spans edge to edge.
+    void setContentStacked(bool stacked);
+
   private:
-    void updateText();
-    std::string bottomText;
-    BRLS_BIND(Box, hints, "brls/hints");
-    BRLS_BIND(Label, time, "brls/hints/time");
-    BRLS_BIND(View, battery, "brls/battery");
-    BRLS_BIND(View, wireless, "brls/wireless");
+    // (Re)applies the floating gradient layout.
+    void configureFooter();
+
+    BRLS_BIND(Box, hintWrap, "brls/bottombar/hint_wrap");
+    float leftInset = 0.f;
+    bool stacked    = false;
 };
 
 } // namespace brls
