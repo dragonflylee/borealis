@@ -23,17 +23,18 @@
 namespace brls
 {
 
-BatteryWidget::BatteryWidget()
+BatteryWidget::BatteryWidget(float scale)
+    : scale(scale)
 {
     platform = Application::getPlatform();
     if (!platform->canShowBatteryLevel())
         return;
 
-    setSize(Size(44, 44));
+    setSize(Size(44 * scale, 44 * scale));
 
     level = new Rectangle();
-    level->setDetachedPosition(11, 18);
-    level->setSize(Size(BATTERY_MAX_WIDTH, 10));
+    level->setDetachedPosition(11 * scale, 18 * scale);
+    level->setSize(Size(BATTERY_MAX_WIDTH * scale, 10 * scale));
     level->detach();
 
     addView(level);
@@ -63,11 +64,15 @@ void BatteryWidget::updateState()
 
 void BatteryWidget::draw(NVGcontext* vg, float x, float y, float width, float height, Style style, FrameContext* ctx)
 {
+    // The ctor early-returns leaving level null when unsupported: bail out before dereferencing it.
+    if (!platform->canShowBatteryLevel())
+        return;
+
     this->updateState();
     // Frame theme, already resolved and honouring themeOverride.
     NVGcolor color = ctx->theme["brls/bottom_bar/icon"];
     level->setColor(isBatteryCharging ? RGB(140, 251, 79) : a(color));
-    level->setWidth(BATTERY_MAX_WIDTH * batteryLevel);
+    level->setWidth(BATTERY_MAX_WIDTH * scale * batteryLevel);
     Box::draw(vg, x, y, width, height, style, ctx);
 
     // Outline (body and terminal) in the theme color, scaled from the 44x44 design size.
